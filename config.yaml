@@ -1,0 +1,92 @@
+general:
+  db_path: bot.db
+  paper_trade_only: true
+  log_level: INFO
+
+manifold:
+  base_url: https://api.manifold.markets/v0
+  rate_limit: 100  # requests per minute
+  # API key loaded from MANIFOLD_API_KEY env var
+
+polymarket:
+  base_url: https://gamma-api.polymarket.com
+  rate_limit: 30
+  max_markets: 2000
+
+kalshi:
+  base_url: https://api.elections.kalshi.com/trade-api/v2
+  rate_limit: 30
+  max_markets: 1500
+
+predictit:
+  base_url: https://www.predictit.org/api
+  rate_limit: 10
+  max_markets: 500
+
+metaculus:
+  base_url: https://www.metaculus.com/api2
+  rate_limit: 20
+  max_markets: 200
+  # Requires METACULUS_API_TOKEN env var (get token at metaculus.com/aib)
+
+research:
+  model: claude-sonnet-4-20250514
+  min_edge: 0.05
+  max_markets_per_scan: 5
+  temperature: 0.0
+  use_ensemble: true  # 3-agent ensemble (superforecaster + devil's advocate + base rate)
+  num_calls: 8         # LLM calls per market (1 = single call, 8 = trimmed mean)
+  trim_count: 2        # drop this many from each tail before averaging
+  temperature_range: [0.0, 0.5]  # spread temperatures across calls
+
+market_filter:
+  shadow_mode: true  # Log scores but don't actually filter until validated
+  min_prob: 0.05
+  max_prob: 0.95
+  min_traders: 10
+  weights:
+    liquidity: 0.3
+    volume: 0.3
+    time_to_close: 0.2
+    prob_distance: 0.2
+
+arbitrage:
+  min_edge: 0.05
+  match_threshold: 0.75
+  max_plausible_edge: 0.35
+  min_external_liquidity: 5000
+  min_confidence_score: 0.45
+  liquidity_benchmark: 50000
+  simulate_external_leg: true
+  external_amount_ratio: 1.0    # mirror Manifold bet size
+  convergence_threshold: 0.02   # spread < 2% = converged
+
+risk:
+  kelly_fraction: 0.25           # fallback when brier_tiered_kelly is false
+  brier_tiered_kelly: true       # graduated Kelly: 10-40% based on Brier score
+  min_predictions_for_trading: 20  # paper-trade only until this many resolved
+  max_bet_size: 100
+  min_bet_size: 10
+  max_daily_loss: 2000
+  max_open_positions: 20
+  max_position_per_market: 200
+  min_market_volume: 1000
+  min_market_liquidity: 500
+  min_days_to_close: 2
+  max_per_category: 5
+  category_limits:
+    politics: 4
+    crypto: 3
+    sports: 3
+
+matching:
+  manual_overrides: []
+  abbreviations: true
+  date_normalization: true
+  # Example:
+  # - manifold_slug: "will-bitcoin-reach-100k-by-end-of-2026"
+  #   external_id: "polymarket-abc123"
+  #   platform: "polymarket"
+
+schedule:
+  cron: "3 8,12,16,20 * * *"
