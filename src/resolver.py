@@ -1,5 +1,6 @@
 """Resolution tracker — checks if markets we bet on have resolved and records outcomes."""
 
+import math
 from datetime import datetime
 
 from src.clients.manifold import ManifoldClient
@@ -86,9 +87,24 @@ def get_calibration_data(db_path: str) -> dict:
             LEFT JOIN markets m ON r.manifold_market_id = m.id AND m.platform = 'manifold'
             WHERE s.acted_on = 1 AND r.resolution IN ('YES', 'NO')
         """).fetchall()
+        distinct_markets = conn.execute("""
+            SELECT COUNT(DISTINCT r.manifold_market_id)
+            FROM resolutions r
+            JOIN signals s ON r.manifold_market_id = s.manifold_market_id
+            WHERE s.acted_on = 1 AND r.resolution IN ('YES', 'NO')
+        """).fetchone()[0]
 
     if not resolved:
-        return {"total": 0, "buckets": {}, "overall": {}, "by_strategy": {}}
+        return {
+            "total": 0,
+            "distinct_markets": 0,
+            "buckets": {},
+            "overall": {},
+            "by_strategy": {},
+            "brier": None,
+            "log_loss": None,
+            "reliability": [],
+        }
 
     # Overall stats
     total = len(resolved)
@@ -103,6 +119,19 @@ def get_calibration_data(db_path: str) -> dict:
         outcome = 1.0 if r["resolution"] == "YES" else 0.0
         brier_scores.append((r["estimated_prob"] - outcome) ** 2)
     brier = sum(brier_scores) / len(brier_scores)
+
+    # Log-loss (clipped to avoid log(0))
+    EPS = 1e-15
+
+    def _clip(p):
+        return min(1 - EPS, max(EPS, p))
+
+    ll = []
+    for r in resolved:
+        outcome = 1.0 if r["resolution"] == "YES" else 0.0
+        p = _clip(r["estimated_prob"])
+        ll.append(-(outcome * math.log(p) + (1 - outcome) * math.log(1 - p)))
+    log_loss = sum(ll) / len(ll)
 
     # Calibration buckets (deciles)
     buckets = {}
@@ -120,6 +149,21 @@ def get_calibration_data(db_path: str) -> dict:
 
     for label, data in buckets.items():
         data["actual_rate"] = data["yes_count"] / data["count"]
+
+    # Reliability-diagram data: (decile midpoint, actual rate, count)
+    # Derived from the existing buckets dict — no second binning pass.
+    # Empty deciles are omitted; only populated bins produce entries.
+    reliability = []
+    for bucket_low in range(0, 100, 10):
+        label = f"{bucket_low}-{bucket_low + 10}%"
+        b = buckets.get(label)
+        midpoint = (bucket_low + 5) / 100.0
+        if b:
+            reliability.append({
+                "midpoint": midpoint,
+                "actual": b["actual_rate"],
+                "count": b["count"],
+            })
 
     # By strategy
     by_strategy = {}
@@ -183,10 +227,14 @@ def get_calibration_data(db_path: str) -> dict:
 
     return {
         "total": total,
+        "distinct_markets": distinct_markets,
         "win_rate": win_rate,
         "brier": brier,
+        "log_loss": log_loss,
+        "reliability": reliability,
         "buckets": buckets,
-        "overall": {"total": total, "wins": wins, "win_rate": win_rate, "brier": brier},
+        "overall": {"total": total, "wins": wins, "win_rate": win_rate, "brier": brier,
+                    "log_loss": log_loss},
         "by_strategy": by_strategy,
         "by_edge": by_edge,
         "by_category": by_category,
@@ -204,6 +252,7 @@ def format_calibration_report(cal: dict) -> str:
         f"## Overall ({cal['total']} resolved markets)",
         f"  Win rate: {cal['win_rate']:.0%} ({cal['overall']['wins']}/{cal['total']})",
         f"  Brier score: {cal['brier']:.4f} (0.25 = coin flip, lower = better)",
+        f"  Log-loss: {cal['log_loss']:.4f} (0.693 = coin flip, lower = better)",
         "",
     ]
 

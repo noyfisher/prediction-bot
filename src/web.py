@@ -147,9 +147,145 @@ DASHBOARD_HTML = """<!DOCTYPE html>
 </div>
 </div>
 
+{calibration_section}
+
 <div class="footer">Prediction Bot v2 | Ensemble + Superforecaster + Arbitrage | Paper Trading Mode</div>
 </body>
 </html>"""
+
+
+def _reliability_svg(cal: dict) -> str:
+    """Build an inline SVG reliability diagram from calibration data.
+
+    Dark-theme, pure-Python, no external dependencies.
+    Returns a complete <svg>...</svg> string.
+    """
+    if cal.get("total", 0) == 0:
+        return (
+            '<svg width="360" height="100" xmlns="http://www.w3.org/2000/svg">'
+            '<rect width="360" height="100" fill="#1e293b" rx="8"/>'
+            '<text x="180" y="55" text-anchor="middle" fill="#64748b" '
+            'font-family="system-ui,sans-serif" font-size="14">'
+            'No resolved markets yet'
+            '</text>'
+            '</svg>'
+        )
+
+    # Canvas dimensions
+    W, H = 360, 320
+    PAD_LEFT, PAD_RIGHT = 48, 20
+    PAD_TOP, PAD_BOTTOM = 20, 48
+    PLOT_W = W - PAD_LEFT - PAD_RIGHT   # 292
+    PLOT_H = H - PAD_TOP - PAD_BOTTOM   # 252
+
+    def px(val):
+        """Map [0,1] predicted probability to SVG x coordinate."""
+        return PAD_LEFT + val * PLOT_W
+
+    def py(val):
+        """Map [0,1] actual rate to SVG y coordinate (inverted — 0 at bottom)."""
+        return PAD_TOP + (1.0 - val) * PLOT_H
+
+    parts = []
+    parts.append(
+        f'<svg width="{W}" height="{H}" xmlns="http://www.w3.org/2000/svg" '
+        f'style="border-radius:8px;">'
+    )
+
+    # Background
+    parts.append(f'<rect width="{W}" height="{H}" fill="#1e293b" rx="8"/>')
+
+    # Grid lines (5 horizontal + 5 vertical at 0.2 intervals)
+    for i in range(1, 5):
+        v = i * 0.2
+        # Horizontal
+        x1, x2 = px(0), px(1)
+        y = py(v)
+        parts.append(
+            f'<line x1="{x1:.1f}" y1="{y:.1f}" x2="{x2:.1f}" y2="{y:.1f}" '
+            f'stroke="#334155" stroke-width="1"/>'
+        )
+        # Vertical
+        x = px(v)
+        y1, y2 = py(0), py(1)
+        parts.append(
+            f'<line x1="{x:.1f}" y1="{y1:.1f}" x2="{x:.1f}" y2="{y2:.1f}" '
+            f'stroke="#334155" stroke-width="1"/>'
+        )
+
+    # Axes
+    # x-axis
+    parts.append(
+        f'<line x1="{px(0):.1f}" y1="{py(0):.1f}" x2="{px(1):.1f}" y2="{py(0):.1f}" '
+        f'stroke="#475569" stroke-width="1.5"/>'
+    )
+    # y-axis
+    parts.append(
+        f'<line x1="{px(0):.1f}" y1="{py(0):.1f}" x2="{px(0):.1f}" y2="{py(1):.1f}" '
+        f'stroke="#475569" stroke-width="1.5"/>'
+    )
+
+    # Ideal calibration diagonal (y = x) — NOT a fitted curve
+    parts.append(
+        f'<line x1="{px(0):.1f}" y1="{py(0):.1f}" x2="{px(1):.1f}" y2="{py(1):.1f}" '
+        f'stroke="#475569" stroke-width="1" stroke-dasharray="4,4"/>'
+    )
+    # Label the diagonal
+    lx, ly = px(0.78), py(0.72)
+    parts.append(
+        f'<text x="{lx:.1f}" y="{ly:.1f}" fill="#475569" '
+        f'font-family="system-ui,sans-serif" font-size="10" '
+        f'transform="rotate(-44,{lx:.1f},{ly:.1f})">perfect calibration</text>'
+    )
+
+    # Axis tick labels
+    for v in [0.0, 0.2, 0.4, 0.6, 0.8, 1.0]:
+        label = f"{int(v * 100)}%"
+        # x-axis labels
+        parts.append(
+            f'<text x="{px(v):.1f}" y="{py(0) + 16:.1f}" text-anchor="middle" '
+            f'fill="#64748b" font-family="system-ui,sans-serif" font-size="10">'
+            f'{label}</text>'
+        )
+        # y-axis labels
+        parts.append(
+            f'<text x="{px(0) - 6:.1f}" y="{py(v) + 4:.1f}" text-anchor="end" '
+            f'fill="#64748b" font-family="system-ui,sans-serif" font-size="10">'
+            f'{label}</text>'
+        )
+
+    # Axis titles
+    cx = PAD_LEFT + PLOT_W / 2
+    parts.append(
+        f'<text x="{cx:.1f}" y="{H - 4}" text-anchor="middle" '
+        f'fill="#94a3b8" font-family="system-ui,sans-serif" font-size="11">'
+        f'Predicted probability</text>'
+    )
+    # Rotated y-axis title
+    cy = PAD_TOP + PLOT_H / 2
+    parts.append(
+        f'<text x="11" y="{cy:.1f}" text-anchor="middle" '
+        f'fill="#94a3b8" font-family="system-ui,sans-serif" font-size="11" '
+        f'transform="rotate(-90,11,{cy:.1f})">Actual rate</text>'
+    )
+
+    # Data points — one dot per reliability entry
+    for entry in cal.get("reliability", []):
+        cx_pt = px(entry["midpoint"])
+        cy_pt = py(entry["actual"])
+        r = 3 + min(entry["count"], 8)
+        pred_pct = f"{entry['midpoint'] * 100:.0f}%"
+        actual_pct = f"{entry['actual'] * 100:.1f}%"
+        tip = f"Predicted: {pred_pct} | Actual: {actual_pct} | n={entry['count']}"
+        parts.append(
+            f'<circle cx="{cx_pt:.1f}" cy="{cy_pt:.1f}" r="{r}" '
+            f'fill="#818cf8" fill-opacity="0.85" stroke="#a5b4fc" stroke-width="1">'
+            f'<title>{tip}</title>'
+            f'</circle>'
+        )
+
+    parts.append('</svg>')
+    return "".join(parts)
 
 
 def query_dashboard_data(db_path: str) -> dict:
@@ -273,6 +409,9 @@ def render_dashboard(db_path: str, balance: float = 1000) -> str:
     """Render the dashboard HTML."""
     data = query_dashboard_data(db_path)
 
+    from src.resolver import get_calibration_data
+    cal = get_calibration_data(db_path)
+
     # Format signal rows
     signal_rows = []
     for s in data["signals"]:
@@ -375,6 +514,33 @@ def render_dashboard(db_path: str, balance: float = 1000) -> str:
     arb_win_rate = f'{arb_wr:.0%}' if arb_wr is not None else "—"
     arb_wr_class = "green" if arb_wr and arb_wr > 0.5 else "red" if arb_wr and arb_wr <= 0.5 else ""
 
+    # --- Workstream C: calibration section ---
+    cal_brier_str = f'{cal["brier"]:.4f}' if cal.get("brier") is not None else "&#8212;"
+    cal_ll_str = f'{cal["log_loss"]:.4f}' if cal.get("log_loss") is not None else "&#8212;"
+    n_markets = cal.get("distinct_markets", 0)
+    n_signals = cal.get("total", 0)
+    svg_str = _reliability_svg(cal)
+    calibration_section = (
+        '<h3>Calibration &amp; Reliability</h3>'
+        '<div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); margin-bottom: 16px;">'
+        '<div class="card">'
+        '<div class="label">Brier Score</div>'
+        f'<div class="value">{cal_brier_str}</div>'
+        '<div style="color:#64748b;font-size:11px;margin-top:4px;">0.25 = coin flip, lower = better</div>'
+        '</div>'
+        '<div class="card">'
+        '<div class="label">Log-loss</div>'
+        f'<div class="value">{cal_ll_str}</div>'
+        '<div style="color:#64748b;font-size:11px;margin-top:4px;">0.693 = coin flip, lower = better</div>'
+        '</div>'
+        '</div>'
+        f'{svg_str}'
+        '<p style="color:#94a3b8;font-size:13px;margin-top:10px;margin-bottom:24px;">'
+        f'<strong>Across {n_signals} signals on {n_markets} resolved markets &#8212; insufficient for statistical reliability; advisory only.</strong>'
+        '</p>'
+    )
+    # --- end Workstream C ---
+
     replacements = {
         "{last_updated}": datetime.now().strftime("%H:%M:%S"),
         "{balance}": f"{balance:,.0f}",
@@ -396,6 +562,7 @@ def render_dashboard(db_path: str, balance: float = 1000) -> str:
         "{arb_wr_class}": arb_wr_class,
         "{arb_active_rows}": "\n".join(arb_active_rows),
         "{arb_resolved_rows}": "\n".join(arb_resolved_rows),
+        "{calibration_section}": calibration_section,
     }
     html = DASHBOARD_HTML
     for key, val in replacements.items():
