@@ -177,16 +177,34 @@ def date_score(dates1: list[str], dates2: list[str]) -> float | None:
     if not dates1 or not dates2:
         return None  # No dates to compare
 
-    # Check if any dates match (prefix match for YYYY-MM vs YYYY-MM-DD)
+    # Check if any dates match (prefix match for YYYY-MM vs YYYY-MM-DD).
+    # Use a length-stable sort, NOT min/max-by-len: when two tokens are the
+    # SAME length (e.g. "2025-12-31" vs "2026-12-31"), min/max both return the
+    # first arg, so `d.startswith(d)` is trivially true and different-year dates
+    # falsely "match". sorted() keeps both tokens distinct, so for equal length
+    # `longer.startswith(shorter)` is true only when they are actually equal.
     for d1 in dates1:
         for d2 in dates2:
-            shorter = min(d1, d2, key=len)
-            longer = max(d1, d2, key=len)
+            shorter, longer = sorted((d1, d2), key=len)
             if longer.startswith(shorter):
-                return 1.0  # Dates match
+                return 1.0  # Dates match (or one is a prefix of the other)
 
     # Dates present but don't match -> penalty
     return 0.0
+
+
+def dates_conflict(q1_norm: str, q2_norm: str) -> bool:
+    """True iff BOTH normalized questions contain date tokens AND none align.
+
+    Reuses extract_dates() + date_score() prefix-match semantics.
+    Returns False when either side has no date tokens — a dateless question
+    is never a conflict, only an absence of date information.
+    """
+    d1 = extract_dates(q1_norm)
+    d2 = extract_dates(q2_norm)
+    if not d1 or not d2:
+        return False  # one side dateless -> not a conflict, no veto
+    return date_score(d1, d2) == 0.0
 
 
 def adaptive_similarity(q1: str, q2: str, date_weight: float = 0.2) -> tuple[float, dict]:
@@ -303,6 +321,12 @@ def find_matches(
                     breakdown = inv_breakdown
                     breakdown["inverse_detected"] = True
                     is_inverse = True
+
+            # Hard veto: dated questions about different dates never match.
+            # Gate on original normalized strings (dates live there; negation
+            # stripping does not remove date tokens).
+            if dates_conflict(m_norm, e_norm):
+                continue
 
             if score > best_score:
                 best_score = score
