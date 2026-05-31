@@ -192,7 +192,7 @@ def query_dashboard_data(db_path: str) -> dict:
         SELECT s.strategy, s.manifold_market_id, s.manifold_prob, s.estimated_prob,
                s.edge, s.recommended_side, s.recommended_amount, s.confidence,
                s.acted_on, s.created_at,
-               COALESCE(m.question, s.manifold_market_id) as question
+               COALESCE(s.question_text, m.question, s.manifold_market_id) as question
         FROM signals s
         LEFT JOIN markets m ON s.manifold_market_id = m.id AND m.platform = 'manifold'
         ORDER BY s.created_at DESC LIMIT 20
@@ -206,18 +206,22 @@ def query_dashboard_data(db_path: str) -> dict:
 
     # Pending signals
     data["pending"] = [dict(r) for r in conn.execute("""
-        SELECT manifold_market_id, edge, recommended_side, recommended_amount, created_at
+        SELECT manifold_market_id, edge, recommended_side, recommended_amount, created_at,
+               question_text
         FROM signals WHERE acted_on = 0 AND recommended_amount > 0
         ORDER BY edge DESC LIMIT 10
     """).fetchall()]
 
-    # Get market questions for pending signals
+    # Get market questions for pending signals (prefer question_text; fall back to markets table)
     for p in data["pending"]:
-        row = conn.execute(
-            "SELECT question FROM markets WHERE id = ? AND platform = 'manifold'",
-            (p["manifold_market_id"],)
-        ).fetchone()
-        p["question"] = row["question"][:50] if row else p["manifold_market_id"][:20]
+        if p.get("question_text"):
+            p["question"] = p["question_text"][:50]
+        else:
+            row = conn.execute(
+                "SELECT question FROM markets WHERE id = ? AND platform = 'manifold'",
+                (p["manifold_market_id"],)
+            ).fetchone()
+            p["question"] = row["question"][:50] if row else p["manifold_market_id"][:20]
 
     conn.close()
     return data

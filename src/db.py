@@ -138,6 +138,7 @@ MIGRATIONS = [
     "ALTER TABLE markets ADD COLUMN quality_score REAL",
     "ALTER TABLE signals ADD COLUMN arb_match_data TEXT",
     "ALTER TABLE signals ADD COLUMN confidence_score REAL",
+    "ALTER TABLE signals ADD COLUMN question_text TEXT",
 ]
 
 
@@ -188,14 +189,15 @@ def save_signal(db_path: str, signal: Signal) -> int:
             """INSERT INTO signals
                (strategy, manifold_market_id, manifold_prob, estimated_prob,
                 edge, confidence, reasoning, recommended_side, recommended_amount,
-                created_at, arb_match_data, confidence_score)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                created_at, arb_match_data, confidence_score, question_text)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (signal.strategy, signal.market.id, signal.market.probability,
              signal.estimated_prob, signal.edge, signal.confidence,
              signal.reasoning, signal.recommended_side, signal.recommended_amount,
              signal.created_at,
              json.dumps(signal.arb_match_data) if signal.arb_match_data else None,
-             signal.confidence_score),
+             signal.confidence_score,
+             signal.market.question),
         )
         return cursor.lastrowid
 
