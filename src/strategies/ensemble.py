@@ -88,7 +88,7 @@ def geometric_mean_of_odds(probs: list[float]) -> float:
 
 class EnsembleEvaluator(Strategy):
     def __init__(self, api_key: str, config: dict, calibration_data: dict = None):
-        self.client = anthropic.Anthropic(api_key=api_key)
+        self.client = anthropic.Anthropic(api_key=api_key, timeout=90.0)
         self.model = config.get("model", "claude-sonnet-4-20250514")
         self.min_edge = config.get("min_edge", 0.05)
         self.calibration_data = calibration_data

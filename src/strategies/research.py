@@ -189,7 +189,7 @@ class ResearchStrategy(Strategy):
                  calibration_data: dict = None,
                  num_calls: int = 1, trim_count: int = 0,
                  temperature_range: tuple = (0.0, 0.5)):
-        self.client = anthropic.Anthropic(api_key=api_key)
+        self.client = anthropic.Anthropic(api_key=api_key, timeout=90.0)
         self.model = model
         self.min_edge = min_edge
         self.temperature = temperature
