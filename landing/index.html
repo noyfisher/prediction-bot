@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Prediction Bot -- 3 AI Agents Argue About the Future</title>
+  <style>
+    /* ── Reset & Base ─────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html {
+      font-size: 18px;
+      scroll-behavior: smooth;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      background: #FAFAF8;
+      color: #1a1a1a;
+      line-height: 1.7;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ── Layout ───────────────────────────────────────────── */
+    .container {
+      max-width: 680px;
+      margin: 0 auto;
+      padding: 0 1.5rem;
+    }
+
+    section {
+      padding: 3rem 0;
+    }
+
+    section + section {
+      border-top: 1px solid #e0ddd8;
+    }
+
+    /* ── Typography ───────────────────────────────────────── */
+    h1, h2, h3 {
+      font-family: Georgia, "Times New Roman", serif;
+      font-weight: 400;
+      letter-spacing: -0.01em;
+      color: #111;
+    }
+
+    h1 {
+      font-size: 2.1rem;
+      line-height: 1.25;
+      margin-bottom: 1.5rem;
+    }
+
+    h2 {
+      font-size: 1.4rem;
+      line-height: 1.3;
+      margin-bottom: 1rem;
+    }
+
+    h3 {
+      font-size: 1.1rem;
+      margin-bottom: 0.5rem;
+    }
+
+    p {
+      margin-bottom: 1rem;
+      color: #2a2a2a;
+    }
+
+    p:last-child { margin-bottom: 0; }
+
+    a {
+      color: #4A6FA5;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    a:hover { color: #344e73; }
+
+    small {
+      font-size: 0.78rem;
+      color: #6b6b6b;
+    }
+
+    /* ── Hero ─────────────────────────────────────────────── */
+    .hero {
+      padding: 5rem 0 3rem;
+      border-bottom: none;
+    }
+
+    .hero h1 {
+      font-size: 2.4rem;
+      font-style: italic;
+      max-width: 600px;
+    }
+
+    .hero .subtitle {
+      font-size: 1.05rem;
+      color: #555;
+      max-width: 540px;
+      margin-top: 1.5rem;
+      line-height: 1.7;
+    }
+
+    .hero .context {
+      display: inline-block;
+      margin-top: 2rem;
+      padding: 0.5rem 0;
+      font-size: 0.85rem;
+      color: #6b6b6b;
+      border-top: 1px solid #ddd;
+    }
+
+    /* ── Agent Quotes ─────────────────────────────────────── */
+    .agents {
+      display: grid;
+      gap: 1.5rem;
+      margin: 1.5rem 0;
+    }
+
+    .agent {
+      border-left: 3px solid #4A6FA5;
+      padding: 1.2rem 1.2rem 1.2rem 1.5rem;
+      background: #f4f3f0;
+    }
+
+    .agent-name {
+      font-family: Georgia, "Times New Roman", serif;
+      font-weight: 700;
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #4A6FA5;
+      margin-bottom: 0.5rem;
+    }
+
+    .agent-temp {
+      font-weight: 400;
+      text-transform: none;
+      letter-spacing: 0;
+      color: #999;
+      font-family: "SF Mono", "Fira Code", "Fira Mono", Menlo, monospace;
+      font-size: 0.75rem;
+      margin-left: 0.5rem;
+    }
+
+    .agent p {
+      font-size: 0.95rem;
+      font-style: italic;
+      color: #333;
+      margin-bottom: 0;
+    }
+
+    /* ── Pipeline ──────────────────────────────────────────── */
+    .pipeline {
+      margin: 1.5rem 0;
+      font-family: "SF Mono", "Fira Code", "Fira Mono", Menlo, monospace;
+      font-size: 0.78rem;
+      line-height: 1.9;
+      color: #444;
+      background: #f4f3f0;
+      padding: 1.5rem;
+      overflow-x: auto;
+    }
+
+    .pipeline .step {
+      display: block;
+    }
+
+    .pipeline .arrow {
+      color: #aaa;
+      display: block;
+      padding-left: 1rem;
+    }
+
+    .pipeline .branch {
+      padding-left: 2rem;
+      color: #4A6FA5;
+    }
+
+    .pipeline .dim {
+      color: #999;
+    }
+
+    /* ── Stats Grid ────────────────────────────────────────── */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 1px;
+      background: #ddd;
+      margin: 1.5rem 0;
+    }
+
+    .stat {
+      background: #FAFAF8;
+      padding: 1.2rem;
+    }
+
+    .stat-value {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 1.8rem;
+      color: #111;
+      line-height: 1;
+      margin-bottom: 0.3rem;
+    }
+
+    .stat-label {
+      font-size: 0.78rem;
+      color: #6b6b6b;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    /* ── Honest Section ────────────────────────────────────── */
+    .honest {
+      background: #f4f3f0;
+      padding: 1.5rem;
+      margin: 1rem 0;
+    }
+
+    .honest p {
+      font-size: 0.95rem;
+      color: #444;
+    }
+
+    /* ── Details List ──────────────────────────────────────── */
+    .details {
+      margin: 1rem 0;
+    }
+
+    .details dt {
+      font-weight: 600;
+      font-size: 0.85rem;
+      color: #111;
+      margin-top: 1rem;
+    }
+
+    .details dt:first-child { margin-top: 0; }
+
+    .details dd {
+      font-size: 0.95rem;
+      color: #444;
+      margin-left: 0;
+      margin-top: 0.2rem;
+    }
+
+    /* ── Footer ────────────────────────────────────────────── */
+    footer {
+      padding: 3rem 0;
+      border-top: 1px solid #e0ddd8;
+      text-align: center;
+    }
+
+    footer p {
+      font-size: 0.85rem;
+      color: #999;
+    }
+
+    footer a {
+      color: #4A6FA5;
+    }
+
+    /* ── Responsive ────────────────────────────────────────── */
+    @media (max-width: 600px) {
+      html { font-size: 16px; }
+      .hero h1 { font-size: 1.8rem; }
+      .stats { grid-template-columns: 1fr; }
+      .hero { padding: 3rem 0 2rem; }
+      section { padding: 2rem 0; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ════════ Hero ════════ -->
+  <header class="hero container">
+    <h1>What happens when you give 3&nbsp;AI agents different cognitive biases and ask them to predict the&nbsp;future?</h1>
+    <p class="subtitle">
+      A prediction market bot that runs three Claude-powered analysts
+      -- a Superforecaster, a Devil's Advocate, and a Base Rate Analyst --
+      then combines their estimates using the geometric mean of odds
+      and bets play money on the result.
+    </p>
+    <span class="context">
+      A weekend project by <a href="https://manifold.markets/NoyFisher">Noy Fisher</a>.
+      Play money on Manifold Markets. No real money. No financial advice. Just curiosity.
+    </span>
+  </header>
+
+  <!-- ════════ The Debate ════════ -->
+  <section class="container">
+    <h2>Three agents. One question. Three different answers.</h2>
+    <p>
+      Each market gets analyzed by three AI agents with deliberately different
+      cognitive profiles. They see the same data but reason differently -- by design.
+    </p>
+    <p>
+      Here's how they actually argued about a presidential completion market:
+    </p>
+
+    <div class="agents">
+      <div class="agent">
+        <div class="agent-name">
+          Superforecaster
+          <span class="agent-temp">temp 0.0</span>
+        </div>
+        <p>
+          "Historically 91% of US presidents finish their terms. Trump is 78
+          and has faced impeachment twice. Adjusting the base rate down...
+          I estimate 72%."
+        </p>
+      </div>
+
+      <div class="agent">
+        <div class="agent-name">
+          Devil's Advocate
+          <span class="agent-temp">temp 0.3</span>
+        </div>
+        <p>
+          "Hold on -- the market says 78%. Removal from office has literally
+          never happened through the 25th Amendment. You're overweighting
+          the age risk. I say 80%."
+        </p>
+      </div>
+
+      <div class="agent">
+        <div class="agent-name">
+          Base Rate Analyst
+          <span class="agent-temp">temp 0.0</span>
+        </div>
+        <p>
+          "42 out of 46 presidents completed their terms. That's 91%.
+          Adjusting for age: 85%."
+        </p>
+      </div>
+    </div>
+
+    <p>
+      The bot aggregates all three via
+      <strong>geometric mean of odds</strong> -- the academically recommended
+      method when agents share the same knowledge base -- and compares the
+      combined estimate to the market price. If the gap is large enough, it bets.
+    </p>
+  </section>
+
+  <!-- ════════ Pipeline ════════ -->
+  <section class="container">
+    <h2>The full pipeline, every 4 hours</h2>
+
+    <div class="pipeline" role="figure" aria-label="Bot pipeline diagram">
+      <span class="step">Fetch ~500 markets <span class="dim">(Manifold + Polymarket + Kalshi)</span></span>
+      <span class="arrow">|</span>
+      <span class="step">Score &amp; rank by market quality</span>
+      <span class="arrow">|</span>
+      <span class="step">Cross-platform arbitrage check</span>
+      <span class="arrow">|</span>
+      <span class="step">3-agent ensemble analysis <span class="dim">(top 5)</span></span>
+      <span class="branch">|-- Superforecaster: 5-step structured reasoning</span>
+      <span class="branch">|-- Devil's Advocate: argues market is correct</span>
+      <span class="branch">|-- Base Rate Analyst: pure statistical reference</span>
+      <span class="arrow">|</span>
+      <span class="step">Geometric mean aggregation</span>
+      <span class="arrow">|</span>
+      <span class="step">Risk sizing <span class="dim">(quarter-Kelly criterion)</span></span>
+      <span class="arrow">|</span>
+      <span class="step">Paper trade &amp; log to SQLite</span>
+      <span class="arrow">|</span>
+      <span class="step">Check resolutions --> feed accuracy back into prompts</span>
+    </div>
+  </section>
+
+  <!-- ════════ Numbers ════════ -->
+  <section class="container">
+    <h2>Where it stands</h2>
+
+    <div class="stats">
+      <div class="stat">
+        <div class="stat-value">24</div>
+        <div class="stat-label">Signals found</div>
+      </div>
+      <div class="stat">
+        <div class="stat-value">20</div>
+        <div class="stat-label">Paper trades</div>
+      </div>
+      <div class="stat">
+        <div class="stat-value">19.6%</div>
+        <div class="stat-label">Avg edge (ensemble)</div>
+      </div>
+      <div class="stat">
+        <div class="stat-value">M1,445</div>
+        <div class="stat-label">Total wagered</div>
+      </div>
+    </div>
+    <p><small>As of March 2026. Play money (mana) on Manifold Markets.</small></p>
+  </section>
+
+  <!-- ════════ Honest assessment ════════ -->
+  <section class="container">
+    <h2>Does it work?</h2>
+
+    <div class="honest">
+      <p>
+        Honestly? We don't know yet. That's the point.
+      </p>
+      <p>
+        Most prediction market bots lose money. The research says AI forecasters
+        are getting close to matching human experts -- but aren't quite there.
+        Using multiple models together helps. The biggest advantage a bot has
+        is patience: it can scan hundreds of markets that a human would never
+        bother reading.
+      </p>
+      <p>
+        This bot tracks its own accuracy. Every time a market resolves, the
+        outcome gets recorded. Over weeks and months, that builds a calibration
+        curve -- a measure of whether the bot actually knows what it thinks
+        it knows. No resolved markets yet. The data will speak when it arrives.
+      </p>
+    </div>
+  </section>
+
+  <!-- ════════ Under the hood ════════ -->
+  <section class="container">
+    <h2>Under the hood</h2>
+
+    <dl class="details">
+      <dt>Models</dt>
+      <dd>Claude Sonnet, three instances with different temperatures (0.0, 0.3, 0.0)</dd>
+
+      <dt>Aggregation</dt>
+      <dd>Geometric mean of odds -- not simple averaging, which is biased for shared-info agents</dd>
+
+      <dt>Risk management</dt>
+      <dd>Quarter-Kelly criterion. Max M100/trade, M500/day, max 5 per category. 5% minimum edge to bet.</dd>
+
+      <dt>Data sources</dt>
+      <dd>Manifold Markets (trading), Polymarket &amp; Kalshi (read-only price comparison)</dd>
+
+      <dt>Learning loop</dt>
+      <dd>Predict, track, resolve, calibrate, feed back. After 50+ resolutions, the bot adjusts its own parameters.</dd>
+
+      <dt>Cost</dt>
+      <dd>~$15/month in API calls. ~$5/month in single-agent mode.</dd>
+
+      <dt>Stack</dt>
+      <dd>Python, SQLite, Dash dashboard, zero frameworks</dd>
+    </dl>
+  </section>
+
+  <!-- ════════ The interesting question ════════ -->
+  <section class="container">
+    <h2>The real question</h2>
+    <p>
+      Prediction markets are one of the few places where you get an unambiguous
+      score. The market resolves. You were right or you were wrong. Your
+      calibration is a number, not a feeling.
+    </p>
+    <p>
+      The interesting part isn't whether this particular bot makes play money.
+      It's whether giving AI agents structured cognitive diversity -- a forecaster,
+      a skeptic, and a statistician -- produces better predictions than any one
+      of them alone. And whether a machine can learn to know what it doesn't know.
+    </p>
+    <p>
+      That's worth a few API calls to find out.
+    </p>
+  </section>
+
+  <!-- ════════ Footer ════════ -->
+  <footer class="container">
+    <p>
+      <a href="https://manifold.markets/NoyFisher">@NoyFisher on Manifold Markets</a>
+    </p>
+    <p style="margin-top: 0.5rem;">
+      Built with Python, Claude, and curiosity. Play money only.
+    </p>
+  </footer>
+
+</body>
+</html>
