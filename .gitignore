@@ -4,3 +4,9 @@ __pycache__/
 .env
 *.egg-info/
 .claude/
+
+# SQLite databases (live bot state, test copies) and their WAL/SHM sidecars
+*.db
+*.db-shm
+*.db-wal
+.pytest_cache/
