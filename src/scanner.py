@@ -112,10 +112,27 @@ def run_scan(config: dict = None) -> dict:
         rate_limit=config["manifold"]["rate_limit"],
     )
     try:
-        manifold_markets = mc.search_markets(sort="liquidity", limit=1000)
+        fetch_strategies = config["manifold"].get(
+            "fetch_strategies", [{"sort": "liquidity", "limit": 1000}]
+        )
+        seen = {}
+        for strategy in fetch_strategies:
+            try:
+                batch = mc.search_markets(
+                    sort=strategy["sort"], limit=strategy.get("limit", 500)
+                )
+                for m in batch:
+                    if m.id not in seen:
+                        seen[m.id] = m
+                print(f"  Manifold ({strategy['sort']}): {len(batch)} fetched, "
+                      f"{len(seen)} unique total")
+            except Exception as e:
+                print(f"  Manifold ({strategy['sort']}) error: {e}")
+                summary["errors"].append(f"Manifold {strategy['sort']} fetch: {e}")
+        manifold_markets = list(seen.values())
         save_markets(db_path, manifold_markets, now)
         summary["markets_fetched"]["manifold"] = len(manifold_markets)
-        print(f"  Manifold: {len(manifold_markets)} markets")
+        print(f"  Manifold total: {len(manifold_markets)} unique markets")
     except Exception as e:
         summary["errors"].append(f"Manifold fetch error: {e}")
         manifold_markets = []

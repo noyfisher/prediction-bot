@@ -50,6 +50,8 @@ class MarketFilter:
         self.min_prob = config.get("min_prob", 0.05)
         self.max_prob = config.get("max_prob", 0.95)
         self.min_traders = config.get("min_traders", 10)
+        self.max_days_to_close = config.get("max_days_to_close", None)
+        self.require_close_date = config.get("require_close_date", False)
         self.shadow_mode = config.get("shadow_mode", True)
         self.weights = config.get("weights", {
             "liquidity": 0.3,
@@ -77,25 +79,29 @@ class MarketFilter:
             if re.search(pattern, market.question):
                 return None
 
+        # Hard filter: close date requirements
+        days = days_until_close(market.close_date)
+        if self.require_close_date and days is None:
+            return None
+        if self.max_days_to_close is not None and days is not None and days > self.max_days_to_close:
+            return None
+
         # Scoring components (0 to 1)
         components["liquidity"] = min(market.liquidity / 10000, 1.0) if market.liquidity else 0
         components["volume"] = min(market.volume / 50000, 1.0) if market.volume else 0
 
-        # Time to close: sweet spot 7-90 days
-        days = days_until_close(market.close_date)
+        # Time to close: prioritize 2-7 day markets, then 7-30
         if days is not None:
             if days < 2:
                 components["time_to_close"] = 0.0
-            elif days < 7:
-                components["time_to_close"] = 0.3
-            elif days <= 90:
+            elif days <= 7:
                 components["time_to_close"] = 1.0
-            elif days <= 365:
-                components["time_to_close"] = 0.5
+            elif days <= 30:
+                components["time_to_close"] = 0.8
             else:
-                components["time_to_close"] = 0.3
+                components["time_to_close"] = 0.1
         else:
-            components["time_to_close"] = 0.5
+            components["time_to_close"] = 0.0
 
         # Probability distance from certainty (closer to 50% = more informational)
         components["prob_distance"] = 1.0 - 2 * abs(market.probability - 0.5)

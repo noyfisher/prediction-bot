@@ -7,6 +7,11 @@ manifold:
   base_url: https://api.manifold.markets/v0
   rate_limit: 100  # requests per minute
   # API key loaded from MANIFOLD_API_KEY env var
+  fetch_strategies:
+    - sort: close-date
+      limit: 500
+    - sort: liquidity
+      limit: 500
 
 polymarket:
   base_url: https://gamma-api.polymarket.com
@@ -32,7 +37,7 @@ metaculus:
 research:
   model: claude-sonnet-4-20250514
   min_edge: 0.05
-  max_markets_per_scan: 5
+  max_markets_per_scan: 10
   temperature: 0.0
   use_ensemble: true  # 3-agent ensemble (superforecaster + devil's advocate + base rate)
   num_calls: 8         # LLM calls per market (1 = single call, 8 = trimmed mean)
@@ -40,15 +45,17 @@ research:
   temperature_range: [0.0, 0.5]  # spread temperatures across calls
 
 market_filter:
-  shadow_mode: true  # Log scores but don't actually filter until validated
+  shadow_mode: false
   min_prob: 0.05
   max_prob: 0.95
-  min_traders: 10
+  min_traders: 5
+  max_days_to_close: 30
+  require_close_date: true
   weights:
-    liquidity: 0.3
-    volume: 0.3
-    time_to_close: 0.2
-    prob_distance: 0.2
+    liquidity: 0.15
+    volume: 0.15
+    time_to_close: 0.50
+    prob_distance: 0.20
 
 arbitrage:
   min_edge: 0.05
@@ -64,15 +71,16 @@ arbitrage:
 risk:
   kelly_fraction: 0.25           # fallback when brier_tiered_kelly is false
   brier_tiered_kelly: true       # graduated Kelly: 10-40% based on Brier score
-  min_predictions_for_trading: 20  # paper-trade only until this many resolved
+  min_predictions_for_trading: 0   # bootstrap: paper-trade immediately to build track record
   max_bet_size: 100
   min_bet_size: 10
   max_daily_loss: 2000
   max_open_positions: 20
   max_position_per_market: 200
-  min_market_volume: 1000
-  min_market_liquidity: 500
+  min_market_volume: 200
+  min_market_liquidity: 100
   min_days_to_close: 2
+  max_days_to_close: 30
   max_per_category: 5
   category_limits:
     politics: 4
@@ -89,4 +97,4 @@ matching:
   #   platform: "polymarket"
 
 schedule:
-  cron: "3 8,12,16,20 * * *"
+  cron: "3 2,8,14,20 * * *"

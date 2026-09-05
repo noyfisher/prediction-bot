@@ -112,6 +112,9 @@ def check_risk(signal: Signal, config: dict,
             days_left = (close_dt - datetime.utcnow()).days
             if days_left < min_days:
                 return RiskCheck(False, f"Market closes in {days_left} days (min: {min_days})")
+            max_days = risk.get("max_days_to_close")
+            if max_days and days_left > max_days:
+                return RiskCheck(False, f"Market closes in {days_left} days (max: {max_days})")
         except (ValueError, TypeError):
             pass  # Can't parse date, skip this check
 
