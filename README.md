@@ -33,7 +33,7 @@ Every 4 hours:
 
 ### Prerequisites
 
-- Python 3.9+
+- Python 3.10+ (developed on 3.14)
 - A [Manifold Markets](https://manifold.markets) account (free, play money)
 - An [Anthropic API key](https://console.anthropic.com/settings/keys)
 
@@ -44,12 +44,26 @@ git clone <repo-url> && cd prediction-bot
 pip install -r requirements.txt
 ```
 
-Set environment variables:
+Provide the two API keys. Recommended: keep them in the macOS Keychain (never in a dotfile or the
+shell environment) and run the bot through a helper that hands them to that one process:
 
 ```bash
-export MANIFOLD_API_KEY="your-manifold-api-key"   # From manifold.markets profile > Account Settings
-export ANTHROPIC_API_KEY="your-anthropic-key"      # From console.anthropic.com
+security add-generic-password -a "$USER" -s MANIFOLD_API_KEY -w    # prompts for the value
+security add-generic-password -a "$USER" -s ANTHROPIC_API_KEY -w
 ```
+
+Add to `~/.zshrc`:
+
+```zsh
+secret()   { security find-generic-password -a "$USER" -s "$1" -w; }
+withkeys() { ANTHROPIC_API_KEY=$(secret ANTHROPIC_API_KEY) MANIFOLD_API_KEY=$(secret MANIFOLD_API_KEY) "$@"; }
+```
+
+then prefix every command below with `withkeys`, e.g. `withkeys python -m src.scanner`.
+
+Alternative: a gitignored `.env` in the project root (`chmod 600`) with `MANIFOLD_API_KEY=...` and
+`ANTHROPIC_API_KEY=...`; `src/config.py` loads it with python-dotenv. Get the Manifold key from
+manifold.markets → profile → Account Settings, the Anthropic key from console.anthropic.com.
 
 ### Run a Scan
 
