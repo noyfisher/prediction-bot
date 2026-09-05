@@ -2,11 +2,14 @@ import os
 from pathlib import Path
 
 import yaml
+from dotenv import load_dotenv
 
 
 def load_config(config_path: str = None) -> dict:
     if config_path is None:
         config_path = Path(__file__).parent.parent / "config.yaml"
+
+    load_dotenv(Path(__file__).parent.parent / ".env", override=True)
 
     with open(config_path) as f:
         config = yaml.safe_load(f)
